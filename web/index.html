@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>deSypher · Earth System Trend Detective</title>
+<meta name="description" content="deSypher turns NASA Earth data into trend investigations: pick a place and a measurement, and three statistical tests weigh the evidence for a trend against chance variation.">
+<meta name="theme-color" content="#04070f">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preload" href="vendor/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="loader" role="status" aria-live="polite">
+  <canvas id="loader-stars"></canvas>
+  <div class="loader-core">
+    <div class="orbit-loader"><i></i><b></b><span></span></div>
+    <img src="assets/desypher-logo.svg" alt="deSypher" width="230">
+    <div class="loader-line" id="loader-line">Calibrating the observatory</div>
+    <div class="loader-bar"><i id="loader-bar"></i></div>
+    <small class="loader-meta"><span id="loader-pct">0</span>% · NASA POWER · MERRA-2 · CERES</small>
+  </div>
+</div>
+<div class="cursor-glow" aria-hidden="true"></div>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:2rem;color:#fff">deSypher needs JavaScript to draw the globe and charts.</p></noscript>
+<script src="vendor/plotly.min.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

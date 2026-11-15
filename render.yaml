@@ -1,0 +1,13 @@
+# Optional: host the API + web UI on Render's free web service. NOT deployed; this is a prepared file only.
+services:
+  - type: web
+    name: desypher
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: python server.py
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: RATE_LIMIT_PER_MIN
+        value: "20"

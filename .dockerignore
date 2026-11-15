@@ -1,0 +1,7 @@
+__pycache__
+.venv
+.git
+.vercel
+*.zip
+test_*.py
+smoke_app.py

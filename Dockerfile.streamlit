@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY requirements-deploy.txt .
+RUN python -m pip install --no-cache-dir -r requirements-deploy.txt
+COPY app.py cases.py mission_control.py experience.py nasa_data.py trend_stats.py ./
+COPY assets ./assets
+COPY .streamlit ./.streamlit
+EXPOSE 80
+CMD ["sh", "-c", "exec python -m streamlit run app.py --server.address=0.0.0.0 --server.port=${PORT:-80} --server.headless=true --browser.gatherUsageStats=false"]

@@ -1,0 +1,21 @@
+# Local credentials and data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.db
+
+# Dependencies and generated output
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+.vercel/
