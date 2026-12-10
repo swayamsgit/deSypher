@@ -20,6 +20,7 @@ const PATHS = { home: 'M3 11l9-8 9 8v10H3zM9 21v-7h6v7', cases: 'M4 5h16v14H4zM4
 const Icon = ({ k, color }) => <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><Path d={PATHS[k]} /></Svg>;
 const TABS = [['home', 'Home'], ['cases', 'Cases'], ['mission', 'Mission'], ['earth', 'Earth'], ['play', 'Play'], ['notebook', 'Notebook']];
 const NK = 'desypher.notebook.v1';
+const CK = 'desypher.catalog.v1';
 if (Platform.OS === 'web' && typeof document !== 'undefined') { document.documentElement.style.background = '#000'; document.body.style.background = '#000'; }
 
 export default function Root() { return <SafeAreaProvider><App /></SafeAreaProvider>; }
@@ -27,15 +28,21 @@ function App() {
   const insets = useSafeAreaInsets();
   const { width: vw } = useWindowDimensions(); const wide = vw >= 1000, tablet = vw >= 640 && !wide;
   const [fonts] = useFonts({ Barlow_400Regular, Barlow_500Medium, Barlow_600SemiBold, Newsreader_500Medium, Newsreader_500Medium_Italic, IBMPlexMono_400Regular });
-  const [tab, setTab] = useState('home'), [run, setRun] = useState(null), [cat, setCat] = useState(null), [status, setStatus] = useState({ ok: false }), [notes, setNotesState] = useState([]), [boot, setBoot] = useState(true), [entered, setEntered] = useState(false), [rail, setRail] = useState(true), [intro, setIntro] = useState(Platform.OS === 'web' ? 'on' : 'off'), [trans, setTrans] = useState(null);
+  const [tab, setTab] = useState('home'), [run, setRun] = useState(null), [cat, setCat] = useState(null), [status, setStatus] = useState({ ok: false }), [notes, setNotesState] = useState([]), [boot, setBoot] = useState(true), [live, setLive] = useState(false), [entered, setEntered] = useState(false), [rail, setRail] = useState(true), [intro, setIntro] = useState(Platform.OS === 'web' ? 'on' : 'off'), [trans, setTrans] = useState(null);
   const t0 = useRef(Date.now());
   const reduce = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The catalog barely changes between visits, so keep the last copy on the device: a returning
+  // visitor gets the full app immediately and the live copy replaces it in the background.
   const connect = useCallback(async () => {
     await getServer();
-    try { const c = await api('catalog'); setCat(c); setStatus({ ok: true, first: c.first_year, last: c.last_full_year }); } catch (e) { setStatus({ ok: false, err: e.message }); }
+    try { const c = await api('catalog'); setCat(c); setStatus({ ok: true, first: c.first_year, last: c.last_full_year }); setLive(true); AsyncStorage.setItem(CK, JSON.stringify(c)).catch(() => {}); } catch (e) { setStatus((s) => (s.ok ? s : { ok: false, err: e.message })); }
     setBoot(false);
   }, []);
-  useEffect(() => { connect(); AsyncStorage.getItem(NK).then((v) => { try { v && setNotesState(JSON.parse(v)); } catch (e) {} }); }, []);
+  useEffect(() => {
+    connect();
+    AsyncStorage.getItem(CK).then((v) => { try { const c = v && JSON.parse(v); if (!c || !c.variables) return; setCat((cur) => cur || c); setStatus((s) => (s.ok ? s : { ok: true, first: c.first_year, last: c.last_full_year })); setBoot(false); } catch (e) {} });
+    AsyncStorage.getItem(NK).then((v) => { try { v && setNotesState(JSON.parse(v)); } catch (e) {} });
+  }, []);
   // Shareable verdict links: #/r?lat=..&lon=..&code=..&y0=..&y1=..&name=.. opens that investigation directly.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -59,7 +66,7 @@ function App() {
   // Hosted mode: the free backend sleeps when idle. Retry with backoff while this screen is
   // visible, and give up after about two minutes so we never hammer the host.
   useEffect(() => {
-    if (cat || boot || !HOSTED) return undefined;
+    if (live || boot || !HOSTED) return undefined;
     let dead = false, n = 0, timer = null;
     const tick = () => {
       if (dead) return;
@@ -69,7 +76,7 @@ function App() {
     };
     timer = setTimeout(tick, 6000);
     return () => { dead = true; if (timer) clearTimeout(timer); };
-  }, [cat, boot]);
+  }, [live, boot]);
   const setNotes = (n) => { setNotesState(n); AsyncStorage.setItem(NK, JSON.stringify(n)); };
   useEffect(() => { const h = BackHandler.addEventListener('hardwareBackPress', () => { if (run) { setRun(null); return true; } if (tab !== 'home') { setTab('home'); return true; } return false; }); return () => h.remove(); }, [run, tab]);
   useEffect(() => {
@@ -168,4 +175,4 @@ function Offline({ status, boot, retry, go, openExample }) {
           <Text style={{ fontFamily: F.sansM, color: C.ink, fontSize: 15 }}>{ex.label} · {ex.sub}</Text></Pressable>))}
     </View>}
   </View>);
-}
+  }

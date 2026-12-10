@@ -37,9 +37,23 @@ export function GeoImage({ lat, lon, h = 120, span = 84, width: widthProp, label
 }
 const HALF = { 0: ['One grid cell', null, null], 1: ['2° box', 1, 0.5], 2: ['4° box', 2, 1], 3: ['6° box', 3, 1], 5: ['10° box', 5, 2] };
 const cellsFor = (half, step) => { const n = Math.round((2 * half) / step) + 1; return n * n; };
+// Panels that wait on the data server (globe, map, Earth views) say what they are waiting for
+// once the wait is long enough to notice, so a slow frame never reads as a hole in the page.
+function useSlow(ms = 700) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), ms); return () => clearTimeout(t); }, [ms]);
+  return slow;
+}
+function FrameWait({ label, show }) {
+  if (!show) return null;
+  return (<View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 16, pointerEvents: 'none' }}>
+    <Mono style={{ textTransform: 'uppercase', letterSpacing: 1.6, textAlign: 'center' }}>{label}</Mono></View>);
+}
 // Globe picker: the server's pick.html (three.js globe with NASA Blue/Black Marble). Native = WebView, web preview = iframe.
 function GlobePicker({ height, onEvent, area }) {
   const ref = useRef(null);
+  const [ready, setReady] = useState(false);
+  const slow = useSlow();
   const url = `${server()}/pick.html`;
   useEffect(() => {
     if (!area) return;
@@ -54,8 +68,9 @@ function GlobePicker({ height, onEvent, area }) {
   }, [onEvent]);
   if (!server()) return <View style={{ height, justifyContent: 'center', padding: 20 }}><Note tone="warn">Set your server address in Notebook → Settings to use the globe.</Note></View>;
   return (<View style={{ height, backgroundColor: 'transparent' }}>
-    {Platform.OS === 'web' ? <iframe ref={ref} src={url} style={{ width: '100%', height: '100%', border: 0, background: 'transparent' }} />
-      : <WebView ref={ref} source={{ uri: url }} style={{ backgroundColor: 'transparent' }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled
+    <FrameWait show={!ready && slow} label="Loading the globe" />
+    {Platform.OS === 'web' ? <iframe ref={ref} src={url} onLoad={() => setReady(true)} style={{ width: '100%', height: '100%', border: 0, background: 'transparent' }} />
+      : <WebView ref={ref} source={{ uri: url }} style={{ backgroundColor: 'transparent' }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled onLoad={() => setReady(true)}
           onMessage={(e) => { try { const m = JSON.parse(e.nativeEvent.data); if (m && m.type) onEvent(m); } catch (x) {} }} />}
   </View>);
 }
@@ -345,10 +360,13 @@ function Compare({ R, params, cat }) {
 }
 
 function MapTab({ params }) {
+  const [ready, setReady] = useState(false);
+  const slow = useSlow();
   const url = `${server()}/#/run?lat=${params.lat}&lon=${params.lon}&var=${params.code}${params.scope === 'region' ? `&scope=region&half=${params.half || 2}&step=${params.step || 1}` : ''}&tab=map`;
   return (<View><H2>Regional map</H2><P style={{ marginTop: 8, marginBottom: 12 }}>The 5x5 grid of NASA cells around the point, drawn over satellite imagery. This view uses the deSypher web renderer inside the app.</P>
     <View style={{ height: 520, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
-      {Platform.OS === 'web' ? <iframe src={url} style={{ width: '100%', height: '100%', border: 0 }} /> : <WebView source={{ uri: url }} style={{ backgroundColor: C.bg }} />}</View></View>);
+      <FrameWait show={!ready && slow} label="Loading the regional map" />
+      {Platform.OS === 'web' ? <iframe src={url} onLoad={() => setReady(true)} style={{ width: '100%', height: '100%', border: 0 }} /> : <WebView source={{ uri: url }} onLoad={() => setReady(true)} style={{ backgroundColor: C.bg }} />}</View></View>);
 }
 
 function Learn() {
@@ -372,13 +390,17 @@ export function Earth() {
   const { width: ew } = useWindowDimensions();
   const pages = [['Earth lounge', '#/earth'], ['Demo theater', '#/demo'], ['Field guide', '#/field']];
   const [p, setP] = useState(pages[0]);
+  const [ready, setReady] = useState(false);
+  const slow = useSlow();
   const url = `${server()}/${p[1]}`;
+  useEffect(() => { setReady(false); }, [url]);
   return (<View style={{ flex: 1 }}>
     <View style={{ paddingTop: Platform.OS === 'web' ? 14 : 54, paddingHorizontal: 20 }}><Eyebrow>Earth</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>{pages.map((x) => <Chip key={x[0]} on={p[0] === x[0]} onPress={() => setP(x)}>{x[0]}</Chip>)}</View></View>
     <View style={{ flex: 1, marginHorizontal: 12, marginBottom: ew >= 1000 ? 14 : 96, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
+      <FrameWait show={!!server() && !ready && slow} label="Loading the Earth view" />
       {!server() ? <View style={pad}><Note tone="warn">Set your server address in Notebook → Settings to open the 3D Earth views.</Note></View>
-        : Platform.OS === 'web' ? <iframe key={url} src={url} style={{ width: '100%', height: '100%', border: 0 }} /> : <WebView key={url} source={{ uri: url }} style={{ backgroundColor: C.bg }} allowsInlineMediaPlayback />}</View></View>);
+        : Platform.OS === 'web' ? <iframe key={url} src={url} onLoad={() => setReady(true)} style={{ width: '100%', height: '100%', border: 0 }} /> : <WebView key={url} source={{ uri: url }} onLoad={() => setReady(true)} style={{ backgroundColor: C.bg }} allowsInlineMediaPlayback />}</View></View>);
 }
 
 /* ---------- Notebook + settings ---------- */
